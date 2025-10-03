@@ -1,0 +1,267 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Marie Curie - Museo Interactivo</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin:0; padding:0; background:#111; color:#fff; }
+    header { background:#222; text-align:center; padding:20px; }
+    header img { width:200px; border-radius:10px; }
+    h1 { color:#FFD700; }
+    section { padding:20px; max-width:900px; margin:auto; }
+    .lang-switch { margin:15px; text-align:center; }
+    .quiz-question { margin:10px 0; }
+    .quiz-option { display:block; margin:5px 0; }
+    .flip-card { background:#333; border:2px solid #FFD700; margin:10px; padding:15px; border-radius:10px; cursor:pointer; }
+    .timeline { border-left:4px solid #FFD700; margin:20px 0; padding-left:20px; }
+    .timeline-item { margin:10px 0; }
+    #map { height:400px; margin:20px 0; }
+    button { padding:10px 15px; border:none; border-radius:8px; background:#FFD700; cursor:pointer; }
+    button:hover { background:#ffbf00; }
+    audio { margin-top:10px; }
+  </style>
+  <link rel="stylesheet" href="https://unpkg.com/leaflet/dist/leaflet.css"/>
+</head>
+<body>
+  <header>
+    <h1>Marie Curie - Museo Interactivo</h1>
+    <img src="https://upload.wikimedia.org/wikipedia/commons/7/7e/Marie_Curie_c1920.jpg" alt="Marie Curie">
+  </header>
+
+  <div class="lang-switch">
+    <button onclick="setLang('es')">Español</button>
+    <button onclick="setLang('en')">English</button>
+    <button onclick="setLang('fr')">Français</button>
+    <button onclick="speakText()">
+      🔊 Escuchar
+    </button>
+    <button onclick="toggleMusic()">🎵 Música</button>
+    <audio id="bg-music" src="https://upload.wikimedia.org/wikipedia/commons/transcoded/4/4a/Claude_Debussy_-_Clair_de_Lune.ogg/Claude_Debussy_-_Clair_de_Lune.ogg.mp3" loop></audio>
+  </div>
+
+  <section id="bio"></section>
+  <section id="method"></section>
+  <section id="impact"></section>
+
+  <section id="curiosities">
+    <h2>Curiosidades</h2>
+    <div id="curiosity-list"></div>
+  </section>
+
+  <section id="timeline">
+    <h2>Línea del Tiempo</h2>
+    <div id="timeline-items" class="timeline"></div>
+  </section>
+
+  <section id="quiz">
+    <h2>Quiz</h2>
+    <div id="quiz-questions"></div>
+    <button onclick="checkQuiz()">Comprobar</button>
+    <p id="quiz-result"></p>
+  </section>
+
+  <section>
+    <h2>Mapa de la Vida de Marie Curie</h2>
+    <div id="map"></div>
+  </section>
+
+  <script src="https://unpkg.com/leaflet/dist/leaflet.js"></script>
+  <script>
+    const DATA = {
+      es: {
+        bio: "<h2>Biografía</h2><p>Marie Curie nació en 1867 en Varsovia, Polonia. Fue una científica pionera en el estudio de la radiactividad, descubriendo el polonio y el radio. Ganó dos premios Nobel, siendo la única persona en recibirlos en dos ciencias distintas: Física y Química.</p>",
+        method: "<h2>Método Científico</h2><p>Curie observó que ciertos minerales emitían radiación. Se preguntó por qué ocurría, planteó la hipótesis de que venía del átomo mismo, lo probó con experimentos y descubrió nuevos elementos. Así creó el término radiactividad.</p>",
+        impact: "<h2>Impacto</h2><p>Su trabajo permitió avances médicos como la radioterapia y cambió la forma de entender la materia. Inspiró a generaciones de científicos, especialmente mujeres.</p>",
+        curiosities: [
+          "Fue la primera mujer en dar clases en la Universidad de París.",
+          "Sus cuadernos aún son radiactivos y se guardan en cajas de plomo.",
+          "Durante la Primera Guerra Mundial creó ambulancias con rayos X, llamadas 'Pequeñas Curies'."
+        ],
+        timeline: [
+          "1867: Nace en Varsovia.",
+          "1898: Descubre el polonio y el radio.",
+          "1903: Nobel de Física.",
+          "1911: Nobel de Química.",
+          "1934: Fallece en Francia."
+        ],
+        quiz: [
+          {q:"¿Dónde nació Marie Curie?", options:["Francia","Polonia","Alemania"], a:1},
+          {q:"¿Qué descubrió?", options:["Polonio y Radio","Electricidad","ADN"], a:0},
+          {q:"¿En qué año ganó su primer Nobel?", options:["1903","1920","1895"], a:0},
+          {q:"¿Qué palabra inventó?", options:["Molécula","Radioactividad","Átomo"], a:1},
+          {q:"¿Qué usó en la guerra?", options:["Rayos X","Bombas","Aviones"], a:0},
+          {q:"¿Cuántos Nobel ganó?", options:["1","2","3"], a:1},
+          {q:"¿Qué nacionalidad tenía?", options:["Polaca","Francesa","Inglesa"], a:0},
+          {q:"¿Cómo se llamaba su esposo?", options:["Pierre","Henri","Louis"], a:0},
+          {q:"¿Qué elemento nombró en honor a su país?", options:["Polonio","Uranio","Neón"], a:0},
+          {q:"¿En qué año murió?", options:["1934","1920","1945"], a:0}
+        ],
+        mapMarkers: [
+          {coords:[52.2297,21.0122], text:"Varsovia: lugar de nacimiento (1867)"},
+          {coords:[48.8566,2.3522], text:"París: estudios y descubrimientos"},
+          {coords:[45.922,6.8652], text:"Passy, Francia: lugar de fallecimiento (1934)"}
+        ]
+      },
+      en: {
+        bio: "<h2>Biography</h2><p>Marie Curie was born in 1867 in Warsaw, Poland. She was a pioneer scientist in radioactivity, discovering polonium and radium. She won two Nobel Prizes, the only person to do so in two sciences: Physics and Chemistry.</p>",
+        method: "<h2>Scientific Method</h2><p>Curie observed that some minerals emitted radiation. She asked why, hypothesized it came from the atom itself, tested it with experiments, and discovered new elements. She created the term radioactivity.</p>",
+        impact: "<h2>Impact</h2><p>Her work enabled medical advances such as radiotherapy and changed how we understand matter. She inspired generations of scientists, especially women.</p>",
+        curiosities: [
+          "She was the first woman to teach at the University of Paris.",
+          "Her notebooks are still radioactive and kept in lead boxes.",
+          "During World War I she created X-ray ambulances, called 'Little Curies'."
+        ],
+        timeline: [
+          "1867: Born in Warsaw.",
+          "1898: Discovers polonium and radium.",
+          "1903: Nobel Prize in Physics.",
+          "1911: Nobel Prize in Chemistry.",
+          "1934: Died in France."
+        ],
+        quiz: [
+          {q:"Where was Marie Curie born?", options:["France","Poland","Germany"], a:1},
+          {q:"What did she discover?", options:["Polonium and Radium","Electricity","DNA"], a:0},
+          {q:"When did she win her first Nobel?", options:["1903","1920","1895"], a:0},
+          {q:"Which word did she create?", options:["Molecule","Radioactivity","Atom"], a:1},
+          {q:"What did she use in the war?", options:["X-rays","Bombs","Planes"], a:0},
+          {q:"How many Nobels did she win?", options:["1","2","3"], a:1},
+          {q:"What was her nationality?", options:["Polish","French","English"], a:0},
+          {q:"What was her husband's name?", options:["Pierre","Henri","Louis"], a:0},
+          {q:"Which element was named after her country?", options:["Polonium","Uranium","Neon"], a:0},
+          {q:"When did she die?", options:["1934","1920","1945"], a:0}
+        ],
+        mapMarkers: [
+          {coords:[52.2297,21.0122], text:"Warsaw: birthplace (1867)"},
+          {coords:[48.8566,2.3522], text:"Paris: studies and discoveries"},
+          {coords:[45.922,6.8652], text:"Passy, France: place of death (1934)"}
+        ]
+      },
+      fr: {
+        bio: "<h2>Biographie</h2><p>Marie Curie est née en 1867 à Varsovie, Pologne. Elle fut une pionnière dans l'étude de la radioactivité, découvrant le polonium et le radium. Elle a remporté deux prix Nobel, la seule personne dans deux sciences: Physique et Chimie.</p>",
+        method: "<h2>Méthode Scientifique</h2><p>Curie a observé que certains minéraux émettaient de la radiation. Elle s'est demandé pourquoi, a proposé que cela venait de l'atome, l'a testé par des expériences et a découvert de nouveaux éléments. Elle a créé le terme radioactivité.</p>",
+        impact: "<h2>Impact</h2><p>Son travail a permis des avancées médicales comme la radiothérapie et a changé la compréhension de la matière. Elle a inspiré des générations de scientifiques, surtout des femmes.</p>",
+        curiosities: [
+          "Elle fut la première femme à enseigner à l'Université de Paris.",
+          "Ses cahiers sont encore radioactifs et conservés dans des boîtes de plomb.",
+          "Pendant la Première Guerre mondiale, elle créa des ambulances à rayons X, appelées 'Petites Curies'."
+        ],
+        timeline: [
+          "1867: Naissance à Varsovie.",
+          "1898: Découvre le polonium et le radium.",
+          "1903: Prix Nobel de Physique.",
+          "1911: Prix Nobel de Chimie.",
+          "1934: Décès en France."
+        ],
+        quiz: [
+          {q:"Où est née Marie Curie?", options:["France","Pologne","Allemagne"], a:1},
+          {q:"Qu'a-t-elle découvert?", options:["Polonium et Radium","Électricité","ADN"], a:0},
+          {q:"Quand a-t-elle gagné son premier Nobel?", options:["1903","1920","1895"], a:0},
+          {q:"Quel mot a-t-elle créé?", options:["Molécule","Radioactivité","Atome"], a:1},
+          {q:"Qu'a-t-elle utilisé pendant la guerre?", options:["Rayons X","Bombes","Avions"], a:0},
+          {q:"Combien de Nobels a-t-elle gagné?", options:["1","2","3"], a:1},
+          {q:"Quelle était sa nationalité?", options:["Polonaise","Française","Anglaise"], a:0},
+          {q:"Comment s'appelait son mari?", options:["Pierre","Henri","Louis"], a:0},
+          {q:"Quel élément a été nommé en l'honneur de son pays?", options:["Polonium","Uranium","Néon"], a:0},
+          {q:"Quand est-elle morte?", options:["1934","1920","1945"], a:0}
+        ],
+        mapMarkers: [
+          {coords:[52.2297,21.0122], text:"Varsovie: lieu de naissance (1867)"},
+          {coords:[48.8566,2.3522], text:"Paris: études et découvertes"},
+          {coords:[45.922,6.8652], text:"Passy, France: lieu de décès (1934)"}
+        ]
+      }
+    };
+
+    let currentLang = "es";
+    let map = L.map('map').setView([48.8566, 2.3522], 4);
+    L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+      attribution: '© OpenStreetMap contributors'
+    }).addTo(map);
+    let markersGroup = L.layerGroup().addTo(map);
+
+    function updateContent() {
+      const d = DATA[currentLang];
+      document.getElementById("bio").innerHTML = d.bio;
+      document.getElementById("method").innerHTML = d.method;
+      document.getElementById("impact").innerHTML = d.impact;
+
+      // curiosities
+      const cur = document.getElementById("curiosity-list");
+      cur.innerHTML = "";
+      d.curiosities.forEach(c=>{
+        let btn = document.createElement("button");
+        btn.className="flip-card";
+        btn.textContent=c;
+        cur.appendChild(btn);
+      });
+
+      // timeline
+      const t = document.getElementById("timeline-items");
+      t.innerHTML="";
+      d.timeline.forEach(ev=>{
+        let div=document.createElement("div");
+        div.className="timeline-item";
+        div.textContent=ev;
+        t.appendChild(div);
+      });
+
+      // quiz
+      const q = document.getElementById("quiz-questions");
+      q.innerHTML="";
+      d.quiz.forEach((item,i)=>{
+        let div=document.createElement("div");
+        div.className="quiz-question";
+        div.innerHTML="<p>"+item.q+"</p>";
+        item.options.forEach((opt,j)=>{
+          let inp=document.createElement("input");
+          inp.type="radio";
+          inp.name="q"+i;
+          inp.value=j;
+          div.appendChild(inp);
+          div.appendChild(document.createTextNode(opt));
+          div.appendChild(document.createElement("br"));
+        });
+        q.appendChild(div);
+      });
+
+      // map
+      markersGroup.clearLayers();
+      d.mapMarkers.forEach(m=>{
+        L.marker(m.coords).bindPopup(m.text).addTo(markersGroup);
+      });
+    }
+
+    function setLang(lang){ currentLang=lang; updateContent(); }
+
+    function checkQuiz(){
+      let score=0;
+      const d=DATA[currentLang];
+      d.quiz.forEach((item,i)=>{
+        const ans=document.querySelector("input[name='q"+i+"']:checked");
+        if(ans && parseInt(ans.value)===item.a){ score++; }
+      });
+      document.getElementById("quiz-result").textContent="Puntuación: "+score+"/10";
+    }
+
+    function speakText(){
+      const synth=window.speechSynthesis;
+      synth.cancel();
+      let text=document.body.innerText;
+      let utter=new SpeechSynthesisUtterance(text);
+      utter.lang=currentLang==="es"?"es-ES":currentLang==="en"?"en-US":"fr-FR";
+      synth.speak(utter);
+    }
+
+    function toggleMusic(){
+      let music=document.getElementById("bg-music");
+      if(music.paused) music.play(); else music.pause();
+    }
+
+    updateContent();
+  </script>
+</body>
+</html>
+
+
+    
+
